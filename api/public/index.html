@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GK Practice</title>
+  <style>
+    :root{ --bg:#0b1020; --text:#e7eaf3; --muted:#a9b0c0; --card:#11162a; --border:#2a3150;
+           --accent:#5b8cff; --ok:#7ee787; --bad:#ff6b6b; }
+    *{box-sizing:border-box} body{margin:0;background:linear-gradient(180deg,#0a0f20 0%, #0c1228 100%);
+    color:var(--text); font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial}
+    .container{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+    .topbar{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+    .chip{border:1px solid var(--border);background:#0f1732;padding:6px 10px;border-radius:999px;font-weight:700;color:#cfd6ff}
+    .linkbtn{color:#cfd6ff;text-decoration:none;border:1px solid var(--border);padding:6px 10px;border-radius:10px;background:#0e1630}
+    .linkbtn:hover{background:#121c3c}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;cursor:pointer}
+    .cover{display:block;width:100%;height:140px;object-fit:cover;background:#0e152e}
+    .meta{padding:10px 12px 12px}.title{font-weight:800}.count{color:var(--muted);font-size:12px;margin-top:4px}
+
+    .mcq-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:22px 18px 20px}
+    #crumbs{color:#cfd6ff;margin-bottom:8px;font-size:12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    #stem{margin:2px 0 8px;font-size:22px;font-weight:800;line-height:1.35;color:#f0f3ff}
+    .subhead{display:flex;align-items:center;gap:10px;margin:6px 0 12px;color:#a9b0c0}
+    .badge{border:1px solid var(--border);background:#0f1732;padding:3px 8px;border-radius:999px;font-size:12px}
+    .progress{flex:1;height:6px;background:#111935;border:1px solid #253059;border-radius:999px;overflow:hidden}
+    .progress>div{height:100%;width:0%}
+    .options{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+    .option{display:flex;align-items:center;gap:12px;background:#0d142c;border:1px solid var(--border);
+      border-radius:12px;padding:12px;cursor:pointer}
+    .option:hover{border-color:#3a4470}
+    .option.correct{border-color:#2db46d;background:#0d1c22}
+    .option.wrong{border-color:#aa4444;background:#221116}
+    .option input{accent-color:var(--accent)} .option span{flex:1}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 8px}
+    .btn{border:1px solid var(--border);background:#0e1630;color:#e7eaf3;padding:8px 12px;border-radius:10px;cursor:pointer;font-weight:600}
+    .btn:hover{background:#121c3c}
+    .btn.primary{background:var(--accent);border-color:#4b7bff;color:#06122b}
+    .btn[disabled]{opacity:.5;cursor:not-allowed}
+    .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+    .feedback{min-height:22px;margin:8px 0 4px;font-weight:700}
+    .feedback.ok{color:#7ee787}.feedback.bad{color:#ff6b6b}
+    .panel{background:#0e152e;border:1px dashed #3a4470;border-radius:12px;padding:12px 14px;margin-top:10px}
+    .panel .title{display:block;font-weight:800;margin-bottom:6px;color:#c7d2fe}
+    .hint{color:#e9d98f}.explain{color:#d9e1ff}
+    .explain-img{display:block;max-width:100%;height:auto;border-radius:12px;margin-top:10px;border:1px solid #2a3150}
+    .muted{color:#a9b0c0}.hidden{display:none}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <a id="homeLink" class="linkbtn" href="/">🏠 Home</a>
+      <div>
+        <span class="chip">⭐ Points: <span id="points">0</span></span>
+        <span class="chip">🔥 Streak: <span id="streak">0</span></span>
+      </div>
+    </div>
+
+    <!-- Category gallery -->
+    <section id="categoryGallery" class="grid"></section>
+
+    <!-- Operation gallery (second level) -->
+    <section id="opGallery" class="grid hidden"></section>
+
+    <!-- MCQ view -->
+    <section id="mcqView" class="mcq-card hidden" aria-live="polite">
+      <div id="crumbs"></div>
+      <h2 id="stem"></h2>
+      <div class="subhead">
+        <div class="badge" id="idBadge"></div>
+        <div class="progress"><div id="progressBar"></div></div>
+        <div class="badge" id="posBadge"></div>
+      </div>
+      <form id="optionsForm" class="options" role="radiogroup" aria-labelledby="stem"></form>
+      <div class="actions">
+        <button id="guessBtn" class="btn primary" type="button">Guess</button>
+        <button id="hintBtn" class="btn" type="button">Show hint</button>
+        <button id="revealBtn" class="btn" type="button">Reveal answer</button>
+        <button id="whyBtn" class="btn" type="button">Why?</button>
+        <div class="right">
+          <button id="prevBtn" class="btn" type="button">◀ Prev</button>
+          <button id="nextBtn" class="btn" type="button">Next ▶</button>
+          <button id="restartBtn" class="btn" type="button" title="Restart this set">Restart</button>
+        </div>
+      </div>
+      <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
+      <div id="hintBox" class="panel hidden">
+        <span class="title">Hint</span>
+        <div id="hintText" class="hint"></div>
+      </div>
+      <div id="explainBox" class="panel hidden">
+        <span class="title">Explanation</span>
+        <div id="explainText" class="explain"></div>
+        <div id="explainMedia"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+  (function () {
+    const qs = (s, el=document)=>el.querySelector(s);
+    const qsa = (s, el=document)=>Array.from(el.querySelectorAll(s));
+    const enc = encodeURIComponent;
+
+    // Elements
+    const catGallery = qs("#categoryGallery");
+    const opGallery  = qs("#opGallery");
+    const mcqView    = qs("#mcqView");
+    const crumbs     = qs("#crumbs");
+    const stemEl     = qs("#stem");
+    const idBadge    = qs("#idBadge");
+    const posBadge   = qs("#posBadge");
+    const progressBar= qs("#progressBar");
+    const optionsForm= qs("#optionsForm");
+    const guessBtn   = qs("#guessBtn");
+    const hintBtn    = qs("#hintBtn");
+    const revealBtn  = qs("#revealBtn");
+    const whyBtn     = qs("#whyBtn");
+    const prevBtn    = qs("#prevBtn");
+    const nextBtn    = qs("#nextBtn");
+    const restartBtn = qs("#restartBtn");
+    const feedbackEl = qs("#feedback");
+    const hintBox    = qs("#hintBox");
+    const hintText   = qs("#hintText");
+    const explainBox = qs("#explainBox");
+    const explainText= qs("#explainText");
+    const explainMedia=qs("#explainMedia");
+    const pointsEl   = qs("#points");
+    const streakEl   = qs("#streak");
+    const homeLink   = qs("#homeLink");
+
+    // State
+    let categorySlug=null, categoryTitle="";
+    let opSlug=null,      opTitle="";
+    let catalog=[];  // [{id, stem}]
+    let currentIndex=-1;
+    let item=null, selected=null;
+    let tries=0, hintsUsed=0, hintShown=-1, revealed=false;
+    let points=0, streak=0;
+
+    const MOTIVATION = [
+      "Close! You’re one thought away. Try again 💪",
+      "Great effort—use a hint and nail it!",
+      "Learning > winning on the first try. Keep going!",
+      "Almost there—one more step 👣",
+      "You’ve got this. Trust your process!"
+    ];
+
+    const getParam=(k)=>new URL(location.href).searchParams.get(k);
+    const setParam=(k,v)=>{ const u=new URL(location.href); if(v==null) u.searchParams.delete(k); else u.searchParams.set(k,v); history.replaceState(null,"",u) };
+
+    function renderScore(){ pointsEl.textContent=points; streakEl.textContent=streak; }
+    function showCats(){ catGallery.classList.remove("hidden"); opGallery.classList.add("hidden"); mcqView.classList.add("hidden"); }
+    function showOps(){ catGallery.classList.add("hidden"); opGallery.classList.remove("hidden"); mcqView.classList.add("hidden"); }
+    function showMCQ(){ catGallery.classList.add("hidden"); opGallery.classList.add("hidden"); mcqView.classList.remove("hidden"); }
+
+    // ---------- Categories ----------
+    async function loadCategories(){
+      const r = await fetch("/api/categories");
+      const { categories } = await r.json();
+      catGallery.innerHTML = "";
+      (categories||[]).forEach(c=>{
+        const card=document.createElement("article");
+        card.className="card";
+        card.innerHTML = `
+          <img class="cover" src="${c.cover}" alt="">
+          <div class="meta">
+            <div class="title">${c.title}</div>
+            <div class="count">${c.count ?? 0} questions</div>
+          </div>`;
+        card.addEventListener("click", ()=>enterCategory(c.slug, c.title));
+        catGallery.appendChild(card);
+      });
+    }
+
+    // ---------- Operations inside a category ----------
+    async function loadOps(slug){
+      const r = await fetch(`/api/ops?category=${enc(slug)}`);
+      const data = await r.json();
+      const ops = data.ops || [];
+      opGallery.innerHTML = "";
+      if(!ops.length) return false;
+      ops.forEach(op=>{
+        const card=document.createElement("article");
+        card.className="card";
+        card.innerHTML = `
+          <img class="cover" src="${op.cover}" alt="">
+          <div class="meta">
+            <div class="title">${op.title}</div>
+            <div class="count">${op.count} questions</div>
+          </div>`;
+        card.addEventListener("click", ()=>enterOp(op.slug, op.title));
+        opGallery.appendChild(card);
+      });
+      return true;
+    }
+
+    // ---------- Items list (catalog) ----------
+    async function buildCatalog(slug, op){
+      const url = `/api/items?category=${enc(slug)}${op?`&op=${enc(op)}`:""}&limit=1000`;
+      const r = await fetch(url);
+      const { items } = await r.json();
+      catalog = (items||[]).map(it => ({ id: it.id, stem: it.stem }));
+      currentIndex = -1;
+    }
+
+    // ---------- Loading & rendering a single item ----------
+    function clearMCQ(){
+      feedbackEl.textContent=""; feedbackEl.className="feedback";
+      hintBox.classList.add("hidden"); hintText.textContent="";
+      explainBox.classList.add("hidden"); explainText.textContent=""; explainMedia.innerHTML="";
+      qsa(".option", optionsForm).forEach(el=>el.classList.remove("correct","wrong"));
+    }
+    function renderOptions(){
+      optionsForm.innerHTML=""; selected=null;
+      (item.options||[]).forEach((opt, idx)=>{
+        const id="opt"+idx;
+        const label=document.createElement("label");
+        label.className="option"; label.setAttribute("for", id);
+        const input=document.createElement("input");
+        input.type="radio"; input.name="option"; input.id=id; input.value=String(idx);
+        input.addEventListener("change", ()=>{ selected=idx; feedbackEl.textContent=""; feedbackEl.className="feedback"; });
+        const span=document.createElement("span"); span.textContent=opt;
+        label.appendChild(input); label.appendChild(span);
+        optionsForm.appendChild(label);
+      });
+    }
+    function updateNav(){
+      const total=catalog.length, n=currentIndex+1;
+      stemEl.textContent = `${n}. ${item.stem || "(no question)"}`;
+      idBadge.textContent = item?.id ? `ID: ${item.id}` : "";
+      posBadge.textContent = total ? `${n} / ${total}` : "";
+      progressBar.style.width = total ? `${(n/total)*100}%` : "0%";
+      progressBar.style.background = `linear-gradient(90deg, var(--accent), #8fa7ff)`;
+      prevBtn.disabled = currentIndex<=0;
+      nextBtn.disabled = currentIndex>=total-1;
+      // Breadcrumbs: Category > Operation
+      const pieces = [`Category: ${categoryTitle}`];
+      if(opSlug) pieces.push(`• ${opTitle}`);
+      crumbs.textContent = pieces.join("  ");
+    }
+    async function loadItemByIndex(idx){
+      currentIndex = idx;
+      const id = catalog[idx].id;
+      const r = await fetch(`/api/items/${enc(id)}`);
+      item = await r.json();
+      tries=0; hintsUsed=0; hintShown=-1; revealed=false;
+      clearMCQ(); renderOptions(); showMCQ(); updateNav();
+      const first = document.querySelector("#optionsForm input[type=radio]");
+      if(first) first.focus();
+    }
+
+    // ---------- Actions ----------
+    function showHint(){
+      const hints = Array.isArray(item?.hints) ? item.hints : [];
+      if(!hints.length){ hintText.textContent="No hint available."; hintBox.classList.remove("hidden"); return; }
+      hintShown = Math.min(hintShown + 1, hints.length - 1);
+      hintsUsed = Math.max(hintsUsed, hintShown + 1);
+      hintText.textContent = hints[hintShown];
+      hintBox.classList.remove("hidden");
+      updateNav();
+    }
+    function toggleExplanation(show=true){
+      if(!item) return;
+      if(show){
+        explainBox.classList.remove("hidden");
+        explainText.textContent = item.solution || "Explanation not provided.";
+        const media = (item.media||[]).filter(m => m.role === "explanation");
+        explainMedia.innerHTML="";
+        for(const m of media){
+          const img = new Image();
+          img.className="explain-img";
+          img.alt="Explanation image";
+          img.src=`/api/media/${m.id}`;
+          explainMedia.appendChild(img);
+        }
+      } else {
+        explainBox.classList.add("hidden");
+        explainText.textContent=""; explainMedia.innerHTML="";
+      }
+      updateNav();
+    }
+    function revealAnswer(){
+      revealed = true;
+      // "key" is JSONB array in DB; take first index for single-answer
+      let keyArr = item.key;
+      if (!Array.isArray(keyArr)) { try { keyArr = JSON.parse(item.key); } catch{} }
+      const correctIdx = Array.isArray(keyArr) ? Number(keyArr[0]) : Number(item.key);
+      qsa(".option", optionsForm).forEach((el, idx)=>{
+        el.classList.remove("correct","wrong");
+        if(idx===correctIdx) el.classList.add("correct");
+      });
+      feedbackEl.textContent = "Answer revealed. Study the explanation ↓";
+      feedbackEl.className = "feedback";
+      toggleExplanation(true);
+    }
+    function awardPoints(){
+      if(revealed) return 0;
+      const base=10, deduction=(hintsUsed*3)+Math.max(0,(tries-1)*2);
+      return Math.max(1, base - deduction);
+    }
+    function guess(){
+      if(selected===null){
+        feedbackEl.textContent="Choose an option first."; feedbackEl.className="feedback bad"; return;
+      }
+      tries++;
+      let keyArr = item.key;
+      if (!Array.isArray(keyArr)) { try { keyArr = JSON.parse(item.key); } catch{} }
+      const correctIdx = Array.isArray(keyArr) ? Number(keyArr[0]) : Number(item.key);
+      qsa(".option", optionsForm).forEach((el, idx)=>{
+        el.classList.remove("correct","wrong");
+        if(idx===selected) el.classList.add(idx===correctIdx ? "correct" : "wrong");
+      });
+      if(selected===correctIdx){
+        const gained = awardPoints();
+        points += gained; if(tries===1 && !revealed) streak++;
+        renderScore();
+        feedbackEl.textContent=`Correct! 🎉 +${gained} pts`;
+        feedbackEl.className="feedback ok";
+        toggleExplanation(true);
+      }else{
+        streak=0; renderScore();
+        feedbackEl.textContent = MOTIVATION[Math.floor(Math.random()*MOTIVATION.length)];
+        feedbackEl.className="feedback bad";
+      }
+      updateNav();
+    }
+    function next(){ if(currentIndex<catalog.length-1) loadItemByIndex(currentIndex+1); }
+    function prev(){ if(currentIndex>0) loadItemByIndex(currentIndex-1); }
+    function restart(){
+      points=0; streak=0; renderScore();
+      if(catalog.length) loadItemByIndex(0);
+    }
+
+    // ---------- Page transitions ----------
+    async function enterCategory(slug, title){
+      categorySlug = slug; categoryTitle = title || slug;
+      opSlug = null; opTitle = "";
+      setParam("category", slug); setParam("op", null); setParam("item", null);
+      const hasOps = await loadOps(slug);
+      if (hasOps) { showOps(); }
+      else {
+        await buildCatalog(slug, null);
+        if(!catalog.length){ alert("No items in this category yet."); return; }
+        await loadItemByIndex(0);
+      }
+    }
+    async function enterOp(slug, title){
+      opSlug = slug; opTitle = title || slug;
+      setParam("op", slug); setParam("item", null);
+      await buildCatalog(categorySlug, slug);
+      if(!catalog.length){ alert("No items in this operation yet."); return; }
+      await loadItemByIndex(0);
+    }
+
+    // ---------- Wire up ----------
+    guessBtn.addEventListener("click", guess);
+    hintBtn.addEventListener("click", showHint);
+    revealBtn.addEventListener("click", revealAnswer);
+    whyBtn.addEventListener("click", ()=>toggleExplanation(explainBox.classList.contains("hidden")));
+    nextBtn.addEventListener("click", next);
+    prevBtn.addEventListener("click", prev);
+    restartBtn.addEventListener("click", restart);
+    window.addEventListener("keydown", (e)=>{
+      const k = e.key.toLowerCase();
+      if(k==="n"||k==="arrowright") next();
+      if(k==="p"||k==="arrowleft") prev();
+    });
+    homeLink.addEventListener("click", (e)=>{
+      e.preventDefault();
+      categorySlug=null; categoryTitle=""; opSlug=null; opTitle="";
+      setParam("category", null); setParam("op", null); setParam("item", null);
+      showCats(); loadCategories();
+    });
+
+    // ---------- Boot ----------
+    renderScore();
+    const urlCategory = getParam("category");
+    const urlOp = getParam("op");
+    const urlItem = getParam("item");
+    (async ()=>{
+      if(urlCategory){
+        await enterCategory(urlCategory, urlCategory);
+        if(urlOp){
+          await enterOp(urlOp, urlOp);
+          if(urlItem && catalog.length){
+            const idx = catalog.findIndex(x=>x.id===urlItem);
+            if(idx>=0) await loadItemByIndex(idx);
+          }
+        }
+      }else{
+        showCats(); loadCategories();
+      }
+    })();
+  })();
+  </script>
+</body>
+</html>
